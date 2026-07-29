@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GolStats — Demo del widget FutBot</title>
+  <style>
+    * { margin: 0; box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #f7f8fa; color: #1c2430; }
+    .aviso { background: #fff7d6; border-bottom: 1px solid #eadfa0; padding: 10px 24px; font-size: 14px; color: #6b5b10; text-align: center; }
+    header { background: #0b7a3b; color: #fff; padding: 18px 32px; display: flex; align-items: baseline; gap: 24px; flex-wrap: wrap; }
+    header strong { font-size: 22px; }
+    header nav a { color: #d8efe1; margin-right: 18px; text-decoration: none; font-size: 14px; }
+    .hero { padding: 48px 32px 32px; max-width: 960px; margin: 0 auto; }
+    .hero h1 { font-size: 30px; margin-bottom: 10px; }
+    .hero p { color: #4a5568; max-width: 640px; line-height: 1.5; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; max-width: 960px; margin: 16px auto 64px; padding: 0 32px; }
+    .card { background: #fff; border: 1px solid #e2e6ec; border-radius: 12px; padding: 20px; }
+    .card h3 { font-size: 16px; margin-bottom: 8px; }
+    .card p { font-size: 14px; color: #4a5568; line-height: 1.5; }
+    footer { padding: 24px 32px; color: #8a94a3; font-size: 13px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="aviso">🧪 Página de demostración — este sitio simula la web del cliente. El producto es el chatbot: haz clic en el balón ⚽ de la esquina inferior derecha.</div>
+
+  <header>
+    <strong>GolStats ⚽</strong>
+    <nav>
+      <a href="#">Resultados</a>
+      <a href="#">Tablas</a>
+      <a href="#">Goleadores</a>
+      <a href="#">Calendario</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Estadísticas y resultados del fútbol mundial</h1>
+    <p>Marcadores, tablas de posiciones y goleadores de las principales ligas. Ahora con asistente inteligente: pregúntale en lenguaje natural en vez de buscar entre menús.</p>
+  </section>
+
+  <section class="cards">
+    <div class="card"><h3>📊 Tablas de posiciones</h3><p>Consulta la clasificación actualizada de las ligas principales.</p></div>
+    <div class="card"><h3>⚽ Resultados</h3><p>Marcadores de la jornada y estado de los partidos en curso.</p></div>
+    <div class="card"><h3>👟 Goleadores</h3><p>Los máximos anotadores de cada competición.</p></div>
+  </section>
+
+  <footer>Demo técnica de FutBot — el widget se integra a cualquier sitio con dos líneas de código.</footer>
+
+  <script src="/futbot.js"></script>
+  <script>
+    FutBot.init({
+      apiUrl: '',
+      color: '#0b7a3b',
+      titulo: 'FutBot',
+      subtitulo: 'El asistente de GolStats',
+    })
+  </script>
+</body>
+</html>
