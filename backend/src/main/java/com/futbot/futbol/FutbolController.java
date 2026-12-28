@@ -3,6 +3,7 @@ package com.futbot.futbol;
 import java.time.LocalDate;
 import java.util.Map;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,8 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-// Endpoints de prueba de la capa de datos (el chat de la Fase 2 usará el provider directamente)
+// Datos en crudo para revisar un proveedor; apagado por defecto porque gasta la misma cuota que el chat
 @RestController
+@ConditionalOnProperty(name = "futbot.datos-crudos.enabled", havingValue = "true")
 @RequestMapping("/api/futbol")
 public class FutbolController {
 

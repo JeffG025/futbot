@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -15,6 +14,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import tools.jackson.databind.JsonNode;
+import com.futbot.config.ClienteHttp;
 import com.futbot.futbol.FootballDataProvider;
 import com.futbot.futbol.FutbolApiException;
 import com.futbot.futbol.modelo.Competicion;
@@ -36,7 +36,7 @@ public class FootballDataOrgClient implements FootballDataProvider {
     private static final int DIAS_VENTANA = 45;
 
     private final RestClient http;
-    private final AtomicReference<CatalogoEquipos> catalogo = new AtomicReference<>();
+    private CatalogoEquipos catalogo;
 
     private record CatalogoEquipos(Instant creado, List<Equipo> equipos) {
     }
@@ -48,7 +48,7 @@ public class FootballDataOrgClient implements FootballDataProvider {
             throw new IllegalStateException(
                     "futbol.provider=footballdata requiere futbol.api.key en application-local.properties");
         }
-        this.http = RestClient.builder()
+        this.http = ClienteHttp.conEspera(Duration.ofSeconds(20))
                 .baseUrl(baseUrl)
                 .defaultHeader("X-Auth-Token", apiKey)
                 .build();
@@ -82,7 +82,7 @@ public class FootballDataOrgClient implements FootballDataProvider {
     public List<Partido> partidosPorFecha(LocalDate fecha, String competicion) {
         String ruta = competicion == null || competicion.isBlank()
                 ? "/matches?dateFrom=%s&dateTo=%s".formatted(fecha, fecha)
-                : "/competitions/%s/matches?dateFrom=%s&dateTo=%s".formatted(competicion, fecha, fecha);
+                : "/competitions/%s/matches?dateFrom=%s&dateTo=%s".formatted(codigo(competicion), fecha, fecha);
         return parsearPartidos(get(ruta, "los partidos del " + fecha));
     }
 
@@ -90,24 +90,30 @@ public class FootballDataOrgClient implements FootballDataProvider {
     @Cacheable("partidos")
     public List<Partido> partidosPorJornada(String competicion, int jornada, Integer temporada) {
         String ruta = "/competitions/%s/matches?matchday=%d%s".formatted(
-                competicion, jornada, temporada != null ? "&season=" + temporada : "");
+                codigo(competicion), jornada, temporada != null ? "&season=" + temporada : "");
         return parsearPartidos(get(ruta, "los partidos de la jornada %d de %s".formatted(jornada, competicion)));
     }
 
     @Override
     @Cacheable("tablas")
     public Tabla tabla(String competicion, Integer temporada, Integer jornada) {
-        JsonNode json = get("/competitions/" + competicion + "/standings" + filtros(temporada, jornada),
+        JsonNode json = get("/competitions/" + codigo(competicion) + "/standings" + filtros(temporada, jornada),
                 describir("la tabla de posiciones", competicion, temporada));
         List<PosicionTabla> filas = new ArrayList<>();
+        // También llegan tablas de local y de visitante; solo interesa la general de cada grupo
+        List<JsonNode> generales = new ArrayList<>();
         for (JsonNode standing : json.path("standings")) {
-            if (!"TOTAL".equals(standing.path("type").asText())) {
-                continue;
+            if ("TOTAL".equals(standing.path("type").asString(""))) {
+                generales.add(standing);
             }
+        }
+        for (JsonNode standing : generales) {
+            String grupo = generales.size() > 1 ? standing.path("group").asString("") : "";
             for (JsonNode fila : standing.path("table")) {
                 filas.add(new PosicionTabla(
+                        grupo.isBlank() ? null : grupo,
                         fila.path("position").asInt(),
-                        fila.path("team").path("shortName").asText(fila.path("team").path("name").asText()),
+                        nombreCorto(fila.path("team")),
                         fila.path("playedGames").asInt(),
                         fila.path("won").asInt(),
                         fila.path("draw").asInt(),
@@ -117,7 +123,6 @@ public class FootballDataOrgClient implements FootballDataProvider {
                         fila.path("goalDifference").asInt(),
                         fila.path("points").asInt()));
             }
-            break; // solo la tabla general
         }
         boolean conPartidosJugados = filas.stream().anyMatch(f -> f.jugados() > 0);
         return new Tabla(nombreCompeticion(json, competicion), etiquetaTemporada(json, conPartidosJugados), jornada, filas);
@@ -128,18 +133,34 @@ public class FootballDataOrgClient implements FootballDataProvider {
     public ListaGoleadores goleadores(String competicion, Integer temporada) {
         String filtro = filtroTemporada(temporada);
         String separador = filtro.isEmpty() ? "?" : "&";
-        JsonNode json = get("/competitions/" + competicion + "/scorers" + filtro + separador + "limit=10",
+        JsonNode json = get("/competitions/" + codigo(competicion) + "/scorers" + filtro + separador + "limit=10",
                 describir("los goleadores", competicion, temporada));
         List<Goleador> lista = new ArrayList<>();
         for (JsonNode s : json.path("scorers")) {
             lista.add(new Goleador(
                     s.path("player").path("name").asText(),
-                    s.path("team").path("shortName").asText(s.path("team").path("name").asText()),
+                    nombreCorto(s.path("team")),
                     s.path("goals").asInt(),
                     s.path("assists").isNumber() ? s.path("assists").asInt() : null,
                     s.path("penalties").isNumber() ? s.path("penalties").asInt() : null));
         }
         return new ListaGoleadores(nombreCompeticion(json, competicion), etiquetaTemporada(json, !lista.isEmpty()), lista);
+    }
+
+    // En las eliminatorias por definir el equipo llega vacío
+    private static String nombreCorto(JsonNode equipo) {
+        String corto = equipo.path("shortName").asString("");
+        String nombre = corto.isBlank() ? equipo.path("name").asString("") : corto;
+        return nombre.isBlank() ? "por definir" : nombre;
+    }
+
+    // El código viaja dentro de la ruta: solo letras y números, para que no se pueda pedir otra cosa
+    private static String codigo(String competicion) {
+        String codigo = competicion == null ? "" : competicion.trim().toUpperCase();
+        if (!codigo.matches("[A-Z0-9]{2,5}")) {
+            throw new FutbolApiException("Competición desconocida. Consulta las disponibles con listar_competiciones");
+        }
+        return codigo;
     }
 
     private String filtroTemporada(Integer temporada) {
@@ -209,10 +230,9 @@ public class FootballDataOrgClient implements FootballDataProvider {
     }
 
     // Catálogo de equipos de las ligas principales, en memoria 24 h (5 requests por refresco)
-    private List<Equipo> catalogoEquipos() {
-        CatalogoEquipos actual = catalogo.get();
-        if (actual != null && actual.creado().isAfter(Instant.now().minus(TTL_CATALOGO))) {
-            return actual.equipos();
+    private synchronized List<Equipo> catalogoEquipos() {
+        if (catalogo != null && catalogo.creado().isAfter(Instant.now().minus(TTL_CATALOGO))) {
+            return catalogo.equipos();
         }
         List<Equipo> equipos = new ArrayList<>();
         for (String liga : LIGAS_CATALOGO) {
@@ -225,8 +245,8 @@ public class FootballDataOrgClient implements FootballDataProvider {
                         e.path("crest").asText("")));
             }
         }
-        catalogo.set(new CatalogoEquipos(Instant.now(), List.copyOf(equipos)));
-        return catalogo.get().equipos();
+        catalogo = new CatalogoEquipos(Instant.now(), List.copyOf(equipos));
+        return catalogo.equipos();
     }
 
     private List<Partido> parsearPartidos(JsonNode json) {
@@ -238,8 +258,8 @@ public class FootballDataOrgClient implements FootballDataProvider {
                     Instant.parse(m.path("utcDate").asText()),
                     m.path("competition").path("name").asText(""),
                     m.path("matchday").isNumber() ? m.path("matchday").asInt() : null,
-                    m.path("homeTeam").path("shortName").asText(m.path("homeTeam").path("name").asText()),
-                    m.path("awayTeam").path("shortName").asText(m.path("awayTeam").path("name").asText()),
+                    nombreCorto(m.path("homeTeam")),
+                    nombreCorto(m.path("awayTeam")),
                     marcador.path("home").isNumber() ? marcador.path("home").asInt() : null,
                     marcador.path("away").isNumber() ? marcador.path("away").asInt() : null,
                     m.path("status").asText()));

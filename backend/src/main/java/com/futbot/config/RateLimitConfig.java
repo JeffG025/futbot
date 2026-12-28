@@ -11,19 +11,18 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @ConditionalOnProperty(name = "futbot.ratelimit.enabled", havingValue = "true", matchIfMissing = true)
 public class RateLimitConfig implements WebMvcConfigurer {
 
-    private final int porMinuto;
-    private final int porDia;
+    private final LimitadorPeticiones limitador;
 
     public RateLimitConfig(
             @Value("${futbot.ratelimit.por-minuto:10}") int porMinuto,
-            @Value("${futbot.ratelimit.por-dia:100}") int porDia) {
-        this.porMinuto = porMinuto;
-        this.porDia = porDia;
+            @Value("${futbot.ratelimit.por-dia:100}") int porDia,
+            @Value("${futbot.ratelimit.total-dia:500}") int totalDia,
+            @Value("${futbot.ratelimit.proxies-confiables:0}") int proxiesConfiables) {
+        this.limitador = new LimitadorPeticiones(porMinuto, porDia, totalDia, proxiesConfiables);
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registro) {
-        registro.addInterceptor(new LimitadorPeticiones(porMinuto, porDia))
-                .addPathPatterns("/api/**");
+        registro.addInterceptor(limitador).addPathPatterns("/api/**");
     }
 }

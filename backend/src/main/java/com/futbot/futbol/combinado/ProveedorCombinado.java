@@ -31,7 +31,7 @@ import com.futbot.futbol.modelo.Tabla;
 @ConditionalOnProperty(name = "futbol.provider", havingValue = "combinado")
 public class ProveedorCombinado implements FootballDataProvider {
 
-    private static final Set<String> COMPETICIONES_APIFOOTBALL = Set.of("MX", "MLS");
+    private static final Set<String> COMPETICIONES_APIFOOTBALL = Set.of("MX", "MXA", "MXC", "MLS");
 
     // Los ids de equipo no son compatibles entre proveedores: se marcan los de API-Football con este desplazamiento
     private static final int OFFSET_APIFOOTBALL = 1_000_000;

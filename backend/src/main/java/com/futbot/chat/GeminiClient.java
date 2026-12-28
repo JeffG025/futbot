@@ -1,13 +1,19 @@
 package com.futbot.chat;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+
+import com.futbot.config.ClienteHttp;
 
 import tools.jackson.databind.JsonNode;
 
@@ -15,20 +21,25 @@ import tools.jackson.databind.JsonNode;
 @Component
 public class GeminiClient {
 
+    private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
+
     // Google recomienda reintentar estos: saturación (503/529) y errores internos (500)
     private static final Set<Integer> REINTENTABLES = Set.of(500, 503, 529);
     private static final int MAX_INTENTOS = 3;
-    private static final long ESPERA_BASE_MS = 700;
+    private static final Duration ESPERA_LECTURA = Duration.ofSeconds(30);
 
     private final RestClient http;
     private final String modelo;
+    private final long esperaBaseMs;
 
     public GeminiClient(
             @Value("${gemini.api.key:}") String apiKey,
             @Value("${gemini.model:gemini-flash-lite-latest}") String modelo,
-            @Value("${gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl) {
+            @Value("${gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl,
+            @Value("${gemini.espera-reintento-ms:700}") long esperaBaseMs) {
         this.modelo = modelo;
-        this.http = RestClient.builder()
+        this.esperaBaseMs = esperaBaseMs;
+        this.http = ClienteHttp.conEspera(ESPERA_LECTURA)
                 .baseUrl(baseUrl)
                 .defaultHeader("x-goog-api-key", apiKey)
                 .build();
@@ -42,30 +53,36 @@ public class GeminiClient {
                 "contents", contents,
                 "tools", List.of(Map.of("functionDeclarations", declaracionesDeHerramientas)));
 
-        RestClientResponseException ultimoError = null;
-        for (int intento = 1; intento <= MAX_INTENTOS; intento++) {
+        for (int intento = 1;; intento++) {
             try {
-                JsonNode respuesta = http.post()
+                return contenido(http.post()
                         .uri("/models/{modelo}:generateContent", modelo)
                         .body(body)
                         .retrieve()
-                        .body(JsonNode.class);
-                JsonNode content = respuesta.path("candidates").path(0).path("content");
-                if (content.isMissingNode()) {
-                    throw new ChatException("El asistente no generó una respuesta. Reformula la pregunta e inténtalo de nuevo.");
-                }
-                return content;
+                        .body(JsonNode.class));
             } catch (RestClientResponseException e) {
-                ultimoError = e;
-                // Los errores transitorios de Google se reintentan con espera creciente
-                if (REINTENTABLES.contains(e.getStatusCode().value()) && intento < MAX_INTENTOS) {
-                    esperar(ESPERA_BASE_MS * intento);
-                    continue;
+                int estado = e.getStatusCode().value();
+                log.warn("Gemini respondió {} (intento {})", estado, intento);
+                if (!REINTENTABLES.contains(estado) || intento == MAX_INTENTOS) {
+                    throw mensajeAmigable(e);
                 }
-                throw mensajeAmigable(e);
+                // Los errores transitorios de Google se reintentan con espera creciente
+                esperar(esperaBaseMs * intento);
+            } catch (ResourceAccessException e) {
+                log.warn("Gemini no contestó a tiempo: {}", e.getClass().getSimpleName());
+                throw new ChatException("El servicio de IA tardó demasiado en contestar. Inténtalo de nuevo.", e);
             }
         }
-        throw mensajeAmigable(ultimoError);
+    }
+
+    // Una respuesta sin partes (bloqueada o cortada) rompería el historial de la charla: se trata como error
+    private JsonNode contenido(JsonNode respuesta) {
+        JsonNode candidato = respuesta == null ? null : respuesta.path("candidates").path(0);
+        if (candidato == null || candidato.path("content").path("parts").isEmpty()) {
+            log.warn("Gemini no devolvió texto: {}", candidato == null ? "vacío" : candidato.path("finishReason").asString("sin motivo"));
+            throw new ChatException("El asistente no generó una respuesta. Reformula la pregunta e inténtalo de nuevo.");
+        }
+        return candidato.path("content");
     }
 
     private void esperar(long ms) {

@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import com.futbot.futbol.FootballDataProvider;
+import com.futbot.futbol.FutbolApiException;
 import com.futbot.futbol.modelo.Competicion;
 import com.futbot.futbol.modelo.Equipo;
 import com.futbot.futbol.modelo.Goleador;
@@ -21,6 +22,8 @@ import com.futbot.futbol.modelo.Tabla;
 @Component
 @ConditionalOnProperty(name = "futbol.provider", havingValue = "mock", matchIfMissing = true)
 public class MockFootballProvider implements FootballDataProvider {
+
+    private static final String LIGA = "PD";
 
     // Ids reales de football-data.org para que la transición al proveedor real sea directa
     private static final List<Equipo> EQUIPOS = List.of(
@@ -44,17 +47,19 @@ public class MockFootballProvider implements FootballDataProvider {
 
     @Override
     public List<Competicion> competiciones() {
-        return List.of(
-                new Competicion("PD", "La Liga", "España", ""),
-                new Competicion("PL", "Premier League", "Inglaterra", ""),
-                new Competicion("SA", "Serie A", "Italia", ""),
-                new Competicion("BL1", "Bundesliga", "Alemania", ""),
-                new Competicion("FL1", "Ligue 1", "Francia", ""),
-                new Competicion("CL", "UEFA Champions League", "Europa", ""));
+        return List.of(new Competicion(LIGA, "La Liga", "España", ""));
+    }
+
+    // Sin esto, preguntar por la Premier devolvería equipos españoles
+    private static void exigirLiga(String competicion) {
+        if (competicion != null && !competicion.isBlank() && !LIGA.equalsIgnoreCase(competicion.trim())) {
+            throw new FutbolApiException("Los datos de prueba solo incluyen La Liga (PD)");
+        }
     }
 
     @Override
     public List<Partido> partidosPorFecha(LocalDate fecha, String competicion) {
+        exigirLiga(competicion);
         return List.of(
                 new Partido(1001, fecha.atTime(14, 0).toInstant(ZoneOffset.UTC), "La Liga", 20,
                         "Real Madrid", "FC Barcelona", 2, 1, "FINISHED"),
@@ -74,19 +79,21 @@ public class MockFootballProvider implements FootballDataProvider {
 
     @Override
     public Tabla tabla(String competicion, Integer temporada, Integer jornada) {
+        exigirLiga(competicion);
         return new Tabla(competicion, temporada != null ? String.valueOf(temporada) : "2025-26", jornada, List.of(
-                new PosicionTabla(1, "Real Madrid", 19, 14, 3, 2, 42, 15, 27, 45),
-                new PosicionTabla(2, "Barcelona", 19, 13, 4, 2, 48, 20, 28, 43),
-                new PosicionTabla(3, "Atlético de Madrid", 19, 11, 5, 3, 30, 14, 16, 38),
-                new PosicionTabla(4, "Athletic Club", 19, 9, 6, 4, 27, 18, 9, 33),
-                new PosicionTabla(5, "Real Betis", 19, 8, 6, 5, 25, 22, 3, 30),
-                new PosicionTabla(6, "Villarreal", 19, 8, 4, 7, 29, 26, 3, 28),
-                new PosicionTabla(7, "Valencia", 19, 6, 6, 7, 20, 23, -3, 24),
-                new PosicionTabla(8, "Sevilla", 19, 5, 7, 7, 19, 24, -5, 22)));
+                new PosicionTabla(null, 1, "Real Madrid", 19, 14, 3, 2, 42, 15, 27, 45),
+                new PosicionTabla(null, 2, "Barcelona", 19, 13, 4, 2, 48, 20, 28, 43),
+                new PosicionTabla(null, 3, "Atlético de Madrid", 19, 11, 5, 3, 30, 14, 16, 38),
+                new PosicionTabla(null, 4, "Athletic Club", 19, 9, 6, 4, 27, 18, 9, 33),
+                new PosicionTabla(null, 5, "Real Betis", 19, 8, 6, 5, 25, 22, 3, 30),
+                new PosicionTabla(null, 6, "Villarreal", 19, 8, 4, 7, 29, 26, 3, 28),
+                new PosicionTabla(null, 7, "Valencia", 19, 6, 6, 7, 20, 23, -3, 24),
+                new PosicionTabla(null, 8, "Sevilla", 19, 5, 7, 7, 19, 24, -5, 22)));
     }
 
     @Override
     public ListaGoleadores goleadores(String competicion, Integer temporada) {
+        exigirLiga(competicion);
         return new ListaGoleadores(competicion, temporada != null ? String.valueOf(temporada) : "2025-26", List.of(
                 new Goleador("Kylian Mbappé", "Real Madrid", 17, 4, 3),
                 new Goleador("Robert Lewandowski", "Barcelona", 15, 2, 2),
