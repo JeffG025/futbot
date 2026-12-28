@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FutBot: a football chatbot that shows its data</title>
+    <meta name="description" content="A chat widget that answers football questions with live data. Try recorded answers and compare each one with the data the bot received." />
+    <meta name="theme-color" content="#0d5c38" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <link rel="icon" href="icono.svg" type="image/svg+xml" />
+    <link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="demo.css" />
+  </head>
+  <body>
+    <svg class="cancha" viewBox="0 0 1000 1400" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <path d="M0 520H1000M500 520m-190 0a190 190 0 1 0 380 0a190 190 0 1 0-380 0M250 0V210H750V0M385 0V78H615V0M390 210a130 130 0 0 0 220 0M250 1400V1190H750V1400" />
+      <circle cx="500" cy="520" r="5" />
+    </svg>
+
+    <div class="pagina">
+      <header>
+        <strong>FutBot</strong>
+        <nav>
+          <button type="button" id="idioma"></button>
+          <a href="https://github.com/JeffG025/futbot" data-t="codigo"></a>
+        </nav>
+      </header>
+
+      <main>
+        <h1 data-t="titulo"></h1>
+        <p class="entrada" data-t="entrada"></p>
+
+        <section aria-labelledby="t-preguntas">
+          <h2 id="t-preguntas" data-t="preguntas"></h2>
+          <ol id="preguntas"></ol>
+        </section>
+
+        <section aria-labelledby="t-instalar">
+          <h2 id="t-instalar" data-t="instalar"></h2>
+          <p data-t="instalarTexto"></p>
+          <pre tabindex="0"><code>&lt;script src="https://your-server.example/futbot.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  FutBot.init({ idioma: 'en', color: '#0b7a3b' })
+&lt;/script&gt;</code></pre>
+        </section>
+      </main>
+
+      <footer>
+        <p data-t="grabado"></p>
+        <p>Football data provided by the Football-Data.org API. <span data-t="otraFuente"></span></p>
+      </footer>
+    </div>
+
+    <script src="futbot.js"></script>
+    <script type="module" src="demo.js"></script>
+  </body>
+</html>

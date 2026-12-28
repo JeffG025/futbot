@@ -1,13 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>widget</title>
+    <title>Sitio de prueba del widget</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* Reglas agresivas a propósito: el widget no debe heredar nada de esto */
+      * { letter-spacing: 1px; }
+      button { background: hotpink !important; text-transform: uppercase; }
+      body { margin: 0; padding: 3rem 1.5rem; font: 20px/1.7 Georgia, serif; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <h1>Sitio de prueba</h1>
+    <p>Simula una página ajena mientras se trabaja en el widget. Necesita el backend en el puerto 8086.</p>
+    <button>Botón del sitio</button>
+    <script type="module">
+      import FutBot from '/src/widget.jsx'
+      FutBot.init({ apiUrl: 'http://localhost:8086', sugerencias: ['¿Quién va líder en La Liga?'] })
+    </script>
   </body>
 </html>

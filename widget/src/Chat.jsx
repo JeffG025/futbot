@@ -1,202 +1,190 @@
 import { useEffect, useRef, useState } from 'react'
+import TextoBot from './formato.jsx'
+import { guardarCharla, leerCharla } from './memoria.js'
+import { ESTILOS, textoSobre } from './estilos.js'
+import { HERRAMIENTAS, TEXTOS } from './textos.js'
 
-// Animaciones que no se pueden expresar con estilos inline
-const CSS_ANIMACIONES = `
-@keyframes futbot-rebote { 0%,80%,100%{transform:scale(.6);opacity:.4} 40%{transform:scale(1);opacity:1} }
-@keyframes futbot-aparecer { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
-`
+const MAX_MENSAJE = 500
+const ESPERA_MS = 60_000
+const COLOR = '#0b7a3b'
 
-// Convierte el markdown ligero del bot (negritas y viñetas) a JSX sin dependencias
-function TextoBot({ texto }) {
-  return texto.split('\n').map((linea, i) => (
-    <span key={i}>
-      {i > 0 && <br />}
-      {linea.replace(/^\s*\* /, '• ').split('**').map((trozo, j) =>
-        j % 2 === 1 ? <strong key={j}>{trozo}</strong> : trozo
-      )}
-    </span>
-  ))
-}
+const Icono = ({ d, relleno }) => (
+  <svg viewBox="0 0 24 24" fill={relleno ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+)
+const Balon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.2" />
+    <path fill="currentColor" d="m12 7.8 4 2.9-1.5 4.7h-5L8 10.7z" />
+    <path d="M12 7.8V2.9M16 10.7l4.7-1.5M14.5 15.4l2.9 4M9.5 15.4l-2.9 4M8 10.7 3.3 9.2" />
+  </svg>
+)
 
-export default function Chat({ config = {} }) {
-  const apiUrl = config.apiUrl ?? 'http://localhost:8086'
-  const color = config.color ?? '#0b7a3b'
-  const titulo = config.titulo ?? 'FutBot'
-  const subtitulo = config.subtitulo ?? 'Tu asistente de fútbol'
-  const bienvenida = config.bienvenida ??
-    '¡Hola! ⚽ Pregúntame por resultados, tablas de posiciones, goleadores o los partidos de tu equipo.'
-
-  const [abierto, setAbierto] = useState(false)
-  const [mensajes, setMensajes] = useState([{ de: 'bot', texto: bienvenida }])
-  const [texto, setTexto] = useState('')
-  const [escribiendo, setEscribiendo] = useState(false)
-  const sesionRef = useRef(sessionStorage.getItem('futbot-sesion') || '')
-  const finRef = useRef(null)
-
-  useEffect(() => {
-    finRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [mensajes, escribiendo, abierto])
-
-  async function enviar() {
-    const mensaje = texto.trim()
-    if (!mensaje || escribiendo) return
-    setTexto('')
-    setMensajes(m => [...m, { de: 'usuario', texto: mensaje }])
-    setEscribiendo(true)
-    try {
-      const res = await fetch(`${apiUrl}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sesionId: sesionRef.current || null, mensaje }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        // El servidor explica el motivo (límite de uso, proveedor caído…); mostrarlo tal cual
-        setMensajes(m => [...m, {
-          de: 'bot',
-          error: true,
-          texto: data.error || 'El servidor no pudo procesar la pregunta. Intenta de nuevo.',
-        }])
-        return
-      }
-      sesionRef.current = data.sesionId
-      sessionStorage.setItem('futbot-sesion', data.sesionId)
-      setMensajes(m => [...m, { de: 'bot', texto: data.respuesta }])
-    } catch (e) {
-      setMensajes(m => [...m, {
-        de: 'bot',
-        error: true,
-        texto: 'No pude conectar con el servidor en este momento. Intenta de nuevo en unos segundos.',
-      }])
-    } finally {
-      setEscribiendo(false)
-    }
-  }
-
-  const st = estilos(color)
-
+function Consultas({ consultas, idioma, t }) {
+  if (!consultas?.length) return null
   return (
-    <>
-      <style>{CSS_ANIMACIONES}</style>
-
-      {abierto && (
-        <div style={st.ventana}>
-          <div style={st.encabezado}>
-            <div>
-              <div style={st.titulo}>⚽ {titulo}</div>
-              <div style={st.subtitulo}>{subtitulo}</div>
-            </div>
-            <button style={st.cerrar} onClick={() => setAbierto(false)} aria-label="Cerrar chat">✕</button>
-          </div>
-
-          <div style={st.mensajes}>
-            {mensajes.map((m, i) => (
-              <div key={i} style={{
-                ...st.burbujaMensaje,
-                ...(m.de === 'usuario' ? st.msgUsuario : m.error ? st.msgError : st.msgBot),
-              }}>
-                {m.de === 'bot' && !m.error ? <TextoBot texto={m.texto} /> : m.texto}
-              </div>
-            ))}
-            {escribiendo && (
-              <div style={{ ...st.burbujaMensaje, ...st.msgBot, ...st.escribiendo }}>
-                {[0, 1, 2].map(n => (
-                  <span key={n} style={{ ...st.punto, animationDelay: `${n * 0.15}s` }} />
-                ))}
-              </div>
-            )}
-            <div ref={finRef} />
-          </div>
-
-          <div style={st.zonaInput}>
-            <input
-              style={st.input}
-              value={texto}
-              placeholder="Escribe tu pregunta…"
-              onChange={e => setTexto(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && !e.shiftKey && enviar()}
-              disabled={escribiendo}
-            />
-            <button
-              style={{ ...st.enviar, opacity: escribiendo || !texto.trim() ? 0.5 : 1 }}
-              onClick={enviar}
-              disabled={escribiendo || !texto.trim()}
-              aria-label="Enviar"
-            >➤</button>
-          </div>
-        </div>
-      )}
-
-      <button style={st.burbujaFlotante} onClick={() => setAbierto(a => !a)} aria-label="Abrir chat de fútbol">
-        {abierto ? '✕' : '⚽'}
-      </button>
-    </>
+    <details>
+      <summary>{t.consultas(consultas.length)}</summary>
+      <ul>
+        {consultas.map((c, i) => (
+          <li key={i}>
+            {HERRAMIENTAS[c.herramienta]?.[idioma] ?? c.herramienta}{' '}
+            <code>{Object.values(c.argumentos ?? {}).join(' · ')}</code>
+            {!c.encontrada && ` (${t.sinDatos})`}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
-function estilos(color) {
-  const fuente = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-  return {
-    burbujaFlotante: {
-      position: 'fixed', bottom: 20, right: 20, zIndex: 999999,
-      width: 56, height: 56, borderRadius: '50%', border: 'none',
-      background: color, color: '#fff', fontSize: 26, cursor: 'pointer',
-      boxShadow: '0 4px 14px rgba(0,0,0,.25)', fontFamily: fuente,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-    },
-    ventana: {
-      position: 'fixed', bottom: 88, right: 20, zIndex: 999999,
-      width: 360, maxWidth: 'calc(100vw - 32px)', height: 520, maxHeight: 'calc(100vh - 120px)',
-      background: '#fff', borderRadius: 16, overflow: 'hidden',
-      boxShadow: '0 10px 40px rgba(0,0,0,.28)', fontFamily: fuente,
-      display: 'flex', flexDirection: 'column', animation: 'futbot-aparecer .2s ease-out',
-    },
-    encabezado: {
-      background: color, color: '#fff', padding: '13px 16px',
-      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-    },
-    titulo: { fontWeight: 700, fontSize: 16 },
-    subtitulo: { fontSize: 12, opacity: 0.85, marginTop: 2 },
-    cerrar: {
-      background: 'transparent', border: 'none', color: '#fff',
-      fontSize: 16, cursor: 'pointer', padding: 4,
-    },
-    mensajes: {
-      flex: 1, overflowY: 'auto', padding: 12, background: '#f2f4f7',
-      display: 'flex', flexDirection: 'column', gap: 8,
-    },
-    burbujaMensaje: {
-      maxWidth: '82%', padding: '9px 13px', borderRadius: 14,
-      fontSize: 14, lineHeight: 1.45,
-    },
-    msgBot: {
-      alignSelf: 'flex-start', background: '#fff', color: '#1c2430',
-      border: '1px solid #e2e6ec', borderBottomLeftRadius: 4,
-    },
-    msgUsuario: {
-      alignSelf: 'flex-end', background: color, color: '#fff',
-      borderBottomRightRadius: 4,
-    },
-    msgError: {
-      alignSelf: 'flex-start', background: '#fdecec', color: '#8a1f2b',
-      border: '1px solid #f3c2c7', borderBottomLeftRadius: 4,
-    },
-    escribiendo: { display: 'flex', gap: 4, padding: '12px 14px' },
-    punto: {
-      width: 7, height: 7, borderRadius: '50%', background: '#9aa4b1',
-      display: 'inline-block', animation: 'futbot-rebote 1s infinite',
-    },
-    zonaInput: {
-      display: 'flex', gap: 8, padding: 10, background: '#fff',
-      borderTop: '1px solid #e2e6ec',
-    },
-    input: {
-      flex: 1, padding: '10px 14px', borderRadius: 999, border: '1px solid #cdd4dd',
-      outline: 'none', fontSize: 14, fontFamily: fuente, color: '#1c2430', background: '#fff',
-    },
-    enviar: {
-      width: 42, height: 42, borderRadius: '50%', border: 'none',
-      background: color, color: '#fff', fontSize: 16, cursor: 'pointer',
-    },
+// Pregunta al servidor de FutBot; la demo pública usa en su lugar config.responder
+function preguntarAlServidor(apiUrl, t) {
+  return async (mensaje, sesionId) => {
+    let res
+    try {
+      res = await fetch(`${apiUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sesionId, mensaje }),
+        signal: AbortSignal.timeout(ESPERA_MS),
+      })
+    } catch (e) {
+      throw new Error(e.name === 'TimeoutError' ? t.errorTiempo : t.errorConexion)
+    }
+    const datos = await res.json().catch(() => ({}))
+    // El servidor explica el motivo (límite de uso, proveedor caído): se muestra tal cual
+    if (!res.ok || !datos.respuesta) throw new Error(datos.error || t.errorServidor)
+    return datos
   }
+}
+
+export default function Chat({ config, control }) {
+  const idioma = config.idioma === 'en' ? 'en' : 'es'
+  const t = TEXTOS[idioma]
+  const color = /^#[0-9a-f]{6}$/i.test(config.color ?? '') ? config.color : COLOR
+  const responder = config.responder ?? preguntarAlServidor(config.apiUrl, t)
+  const sugerencias = config.sugerencias ?? []
+  const recordar = config.recordar !== false
+
+  const [charla, setCharla] = useState(() => (recordar && leerCharla()) || { sesionId: null, mensajes: [] })
+  const [abierto, setAbierto] = useState(Boolean(config.abierto))
+  const [texto, setTexto] = useState('')
+  const [esperando, setEsperando] = useState(false)
+  const turno = useRef(0)
+  const lista = useRef(null)
+  const entrada = useRef(null)
+  const burbuja = useRef(null)
+  const visto = useRef(false)
+
+  useEffect(() => {
+    if (recordar) guardarCharla(charla.mensajes.length ? charla : null)
+  }, [charla, recordar])
+
+  // Baja solo la lista del chat (scrollIntoView movía también la página) y deja a la vista el inicio de la respuesta
+  useEffect(() => {
+    const caja = lista.current
+    if (!caja) return
+    const inicio = caja.lastElementChild.getBoundingClientRect().top - caja.getBoundingClientRect().top
+    caja.scrollTop += inicio - 12
+  }, [charla, esperando, abierto])
+
+  // Al abrir se puede escribir de inmediato y al cerrar el foco vuelve al botón
+  useEffect(() => {
+    if (visto.current) (abierto ? entrada : burbuja).current?.focus({ preventScroll: true })
+    visto.current = true
+  }, [abierto])
+
+  const agregar = (mensaje, sesionId) =>
+    setCharla(c => ({ sesionId: sesionId ?? c.sesionId, mensajes: [...c.mensajes, mensaje] }))
+
+  async function preguntar(pregunta) {
+    const mensaje = pregunta.trim().slice(0, MAX_MENSAJE)
+    if (!mensaje || esperando) return
+    const este = ++turno.current
+    setTexto('')
+    setEsperando(true)
+    agregar({ de: 'usuario', texto: mensaje })
+    try {
+      const datos = await responder(mensaje, charla.sesionId)
+      if (este !== turno.current) return
+      agregar({ de: 'bot', texto: datos.respuesta, consultas: datos.consultas }, datos.sesionId)
+      window.dispatchEvent(new CustomEvent('futbot:respuesta', { detail: { mensaje, ...datos } }))
+    } catch (e) {
+      if (este !== turno.current) return
+      agregar({ de: 'error', texto: e.message })
+    }
+    setEsperando(false)
+  }
+
+  // Si había una respuesta en camino, se descarta al cambiar de turno
+  function reiniciar() {
+    turno.current++
+    setEsperando(false)
+    setCharla({ sesionId: null, mensajes: [] })
+    entrada.current?.focus()
+  }
+
+  control.current = { abrir: () => setAbierto(true), cerrar: () => setAbierto(false), preguntar }
+
+  return (
+    <div className={`futbot${abierto ? ' abierto' : ''}`} lang={idioma} style={{ '--color': color, '--sobre': textoSobre(color) }}
+      onKeyDown={e => {
+        // Las teclas del chat no deben activar los atajos del sitio
+        e.stopPropagation()
+        if (e.key === 'Escape') setAbierto(false)
+      }}>
+      <style>{ESTILOS}</style>
+
+      {abierto && (
+        <section className="ventana" role="dialog" aria-label={config.titulo ?? 'FutBot'}>
+          <header className="encabezado">
+            <div>
+              <strong>{config.titulo ?? 'FutBot'}</strong>
+              <span>{config.subtitulo ?? t.subtitulo}</span>
+            </div>
+            {charla.mensajes.length > 0 && (
+              <button type="button" onClick={reiniciar} aria-label={t.nueva} title={t.nueva}>
+                <Icono d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.6h4.6" />
+              </button>
+            )}
+            <button type="button" onClick={() => setAbierto(false)} aria-label={t.cerrar}>
+              <Icono d="M6 6l12 12M18 6 6 18" />
+            </button>
+          </header>
+
+          <div className="mensajes" ref={lista} role="log" aria-live="polite" tabIndex={0} aria-label={config.titulo ?? 'FutBot'}>
+            <div className="mensaje bot"><TextoBot texto={config.bienvenida ?? t.bienvenida} /></div>
+            {!charla.mensajes.length && sugerencias.length > 0 && (
+              <div className="sugerencias">
+                {sugerencias.map(s => <button type="button" key={s} onClick={() => preguntar(s)}>{s}</button>)}
+              </div>
+            )}
+            {charla.mensajes.map((m, i) => (
+              <div key={i} className={`mensaje ${m.de}`}>
+                {m.de === 'bot' ? <TextoBot texto={m.texto} /> : m.texto}
+                {m.de === 'bot' && <Consultas consultas={m.consultas} idioma={idioma} t={t} />}
+              </div>
+            ))}
+            {esperando && (
+              <div className="mensaje bot pensando"><i /><i /><i /><span className="oculto">{t.pensando}</span></div>
+            )}
+          </div>
+
+          <form onSubmit={e => { e.preventDefault(); preguntar(texto) }}>
+            <input ref={entrada} value={texto} maxLength={MAX_MENSAJE} placeholder={t.escribe} aria-label={t.escribe}
+              autoComplete="off" enterKeyHint="send" onChange={e => setTexto(e.target.value)} />
+            <button type="submit" aria-label={t.enviar} aria-disabled={esperando || !texto.trim()}>
+              <Icono d="M4 12h15M13 6l6 6-6 6" />
+            </button>
+          </form>
+        </section>
+      )}
+
+      <button type="button" className="burbuja" ref={burbuja} onClick={() => setAbierto(a => !a)}
+        aria-label={abierto ? t.cerrar : t.abrir} aria-expanded={abierto}>
+        {abierto ? <Icono d="m6 9 6 6 6-6" /> : <Balon />}
+      </button>
+    </div>
+  )
 }

@@ -1,0 +1,41 @@
+name: Demo
+
+on:
+  push:
+    branches: [main]
+    paths: ['widget/**', '.github/workflows/demo.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  # Publica la demo sin servidor; necesita Settings > Pages > Source: GitHub Actions
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: widget
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: widget/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build:demo
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: widget/dist-demo
+      - uses: actions/deploy-pages@v5
+        id: pagina

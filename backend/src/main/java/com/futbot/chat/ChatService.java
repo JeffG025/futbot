@@ -111,8 +111,8 @@ public class ChatService {
                 - Para los últimos o próximos partidos de un equipo, primero usa buscar_equipo para obtener su id.
                 - Cuando pregunten "cómo quedó la jornada N" (o la fecha/fecha N) de una liga, muestra DOS cosas: \
                 los partidos de esa jornada con sus marcadores (obtener_partidos_jornada) y la tabla tal como \
-                iba hasta esa jornada (obtener_tabla con el parámetro jornada). Si la tabla parcial no está \
-                disponible para esa liga, muestra al menos los partidos y acláralo.
+                iba hasta esa jornada (obtener_tabla con el parámetro jornada). MX, MXA, MXC y MLS no tienen \
+                tabla parcial: ahí muestra solo los partidos.
                 - La Liga MX juega DOS torneos por temporada, con las mismas jornadas: MXA es el Apertura \
                 (julio a diciembre) y MXC el Clausura (enero a mayo). Usa el código del torneo que pidan y di \
                 siempre de cuál hablas; si no lo dicen, muestra los dos o pregunta.
@@ -140,9 +140,13 @@ public class ChatService {
                 "error"; si devuelve una lista vacía, di que no hay datos para esa consulta.
                 - Si los datos que recibes son de una temporada distinta a la que te pidieron, dilo con \
                 claridad y no los presentes como si fueran los solicitados.
-                - Responde en el idioma del usuario (por defecto español), también cuando un dato o un error \
-                venga en español, breve y claro. Usa listas o líneas cortas para marcadores y tablas; no uses \
-                tablas markdown ni encabezados.
+                - Responde breve y claro. Usa listas o líneas cortas para marcadores y tablas; no uses tablas \
+                markdown ni encabezados.
+
+                IDIOMA / LANGUAGE (la regla más importante): contesta en el idioma de la última pregunta.
+                - Pregunta en español: toda la respuesta en español.
+                - Question in English: the whole answer in English; translate the data and error messages.
+                El nombre de una liga o de un equipo no indica el idioma de la pregunta.
                 """.formatted(LocalDate.now(reloj), reloj.getZone());
     }
 

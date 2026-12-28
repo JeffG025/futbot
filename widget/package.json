@@ -1,22 +1,23 @@
 {
-  "name": "widget",
+  "name": "futbot-widget",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "demo": "vite build && node copia-demo.mjs",
-    "lint": "oxlint",
-    "preview": "vite preview"
+    "demo": "vite build && node scripts/copiar-al-backend.mjs",
+    "build:demo": "vite build && node scripts/armar-demo.mjs",
+    "test": "node --test pruebas/*.test.js",
+    "lint": "oxlint"
   },
   "dependencies": {
+    "preact": "^10.29.8",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
+    "@fontsource-variable/archivo": "^6.0.1",
     "@vitejs/plugin-react": "^6.0.3",
     "oxlint": "^1.71.0",
     "vite": "^8.1.1"
